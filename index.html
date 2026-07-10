@@ -150,7 +150,7 @@ input[type=range]{accent-color:#22c55e}
 </head>
 <body>
 <main class="app">
-  <div class="notice" id="notice">音が出ない場合は、この画面内を一度クリックしてください</div>
+  <div class="notice" id="notice">音が出ない場合は画面を一度タップ / iPhone・iPadは消音スイッチもOFFに</div>
   <div class="title">TK-001</div>
 
   <div class="main">
@@ -463,10 +463,22 @@ function editCell(inst,i,e){
 }
 
 function unlockAudio(){
-  if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();buildNoise()}
-  if(audioCtx.state==="suspended") audioCtx.resume();
-  const g=audioCtx.createGain(); g.gain.value=0.0001; g.connect(audioCtx.destination);
-  const o=audioCtx.createOscillator(); o.connect(g); o.start(); o.stop(audioCtx.currentTime+0.01);
+  if(!audioCtx){
+    try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();buildNoise();}
+    catch(e){return;}
+  }
+  if(audioCtx.state!=="running"){
+    const p=audioCtx.resume();if(p&&p.catch)p.catch(()=>{});
+    try{
+      const buf=audioCtx.createBuffer(1,1,22050);
+      const src=audioCtx.createBufferSource();
+      src.buffer=buf;src.connect(audioCtx.destination);src.start(0);
+    }catch(e){}
+    try{
+      const g=audioCtx.createGain();g.gain.value=0.0001;g.connect(audioCtx.destination);
+      const o=audioCtx.createOscillator();o.connect(g);o.start();o.stop(audioCtx.currentTime+0.01);
+    }catch(e){}
+  }
   notice.classList.remove("show");
 }
 
@@ -658,7 +670,9 @@ importFileInput.addEventListener("change", e => { const f = e.target.files && e.
 bpmInput.addEventListener("input",updateControls);
 swingInput.addEventListener("input",updateControls);
 patternSelect.addEventListener("change",()=>{if(patternSelect.value!=="manual")applyKickPreset(patternSelect.value);renderSequencer(lastDrawnStep)});
-document.body.addEventListener("pointerdown",unlockAudio,{once:false});
+["pointerdown","touchstart","mousedown","keydown"].forEach(evt=>{
+  document.addEventListener(evt,unlockAudio,{passive:true});
+});
 function slotIndexFromEvent(e){
   const code = e.code || "";
   if (/^Digit[1-9]$/.test(code)) return Number(code.replace("Digit", "")) - 1;
