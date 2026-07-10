@@ -151,6 +151,7 @@ input[type=range]{accent-color:#22c55e}
 <body>
 <main class="app">
   <div class="notice" id="notice">音が出ない場合は画面を一度タップ / iPhone・iPadは消音スイッチもOFFに</div>
+  <audio id="silentUnlock" playsinline webkit-playsinline preload="auto" loop></audio>
   <div class="title">TK-001</div>
 
   <div class="main">
@@ -462,7 +463,30 @@ function editCell(inst,i,e){
   renderSequencer(lastDrawnStep);
 }
 
+const silentUnlockEl=document.getElementById("silentUnlock");
+(function initSilentUnlock(){
+  try{
+    const sr=22050,n=Math.floor(sr*0.5);
+    const buf=new ArrayBuffer(44+n*2);
+    const dv=new DataView(buf);
+    dv.setUint32(0,0x52494646); // "RIFF"
+    dv.setUint32(4,36+n*2,true);
+    dv.setUint32(8,0x57415645); // "WAVE"
+    dv.setUint32(12,0x666d7420); // "fmt "
+    dv.setUint32(16,16,true);
+    dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+    dv.setUint32(24,sr,true); dv.setUint32(28,sr*2,true);
+    dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+    dv.setUint32(36,0x64617461); // "data"
+    dv.setUint32(40,n*2,true);
+    silentUnlockEl.src=URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+  }catch(e){}
+})();
+
 function unlockAudio(){
+  if(silentUnlockEl&&silentUnlockEl.paused){
+    try{const pp=silentUnlockEl.play();if(pp&&pp.catch)pp.catch(()=>{});}catch(e){}
+  }
   if(!audioCtx){
     try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();buildNoise();}
     catch(e){return;}
